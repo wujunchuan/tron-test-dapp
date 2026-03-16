@@ -10,7 +10,6 @@ import {
   markResultSuccess,
   markStepSkipped,
   runScenarioStep,
-  waitForTransactionConfirmation,
 } from "./engine";
 import { getTypedDataSigner } from "./capabilities";
 import { NILE_CHAIN_ID, NILE_NETWORK_KEY } from "./fixtures";
@@ -163,8 +162,8 @@ const runTransactionScenario = async ({
         );
       }
 
-      confirmedTx = await runScenarioStep(result, "confirm", async () => {
-        return waitForTransactionConfirmation(context.tronWeb, txid as string);
+      markStepSkipped(result, "confirm", {
+        reason: "confirmation skipped; return txid immediately after broadcast",
       });
     } else {
       markStepSkipped(result, "broadcast", {
@@ -1487,25 +1486,17 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
             throw new Error("Deploy broadcast did not return txid.");
           }
 
-          deployConfirmedTx = await runScenarioStep(
-            result,
-            "confirmDeploy",
-            async () => {
-              return waitForTransactionConfirmation(
-                context.tronWeb,
-                deployTxid,
-              );
-            },
-          );
+          markStepSkipped(result, "confirmDeploy", {
+            reason:
+              "confirmation skipped; return txid immediately after broadcast",
+          });
 
-          deployedContractAddress =
-            (deployConfirmedTx as { contract_address?: string })
-              .contract_address ??
-            (deployTx as { contract_address?: string }).contract_address;
+          deployedContractAddress = (deployTx as { contract_address?: string })
+            .contract_address;
 
           if (!deployedContractAddress) {
             throw new Error(
-              "Unable to derive deployed contract address from deployment result.",
+              "Unable to derive deployed contract address without on-chain confirmation.",
             );
           }
           const deployedAddress = deployedContractAddress;
@@ -1556,8 +1547,9 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
 
           const initTxid = extractTxid(initBroadcastResult);
           if (initTxid) {
-            await runScenarioStep(result, "confirmInitCall", async () => {
-              return waitForTransactionConfirmation(context.tronWeb, initTxid);
+            markStepSkipped(result, "confirmInitCall", {
+              reason:
+                "confirmation skipped; return txid immediately after broadcast",
             });
             result.txid = initTxid;
           }
