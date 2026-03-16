@@ -101,6 +101,42 @@ yarn build
 yarn test --run
 ```
 
+## Deploy (Quickest)
+
+### Option A: Cloudflare Pages (Recommended for fastest setup)
+
+1. Push this project to your GitHub repository.
+2. In Cloudflare dashboard, go to **Workers & Pages** -> **Create** -> **Pages** -> **Connect to Git**.
+3. Select this repo and configure:
+   - Build command: `corepack enable && yarn install --immutable && yarn build`
+   - Build output directory: `dist`
+4. Click deploy.
+5. In **Custom domains**, bind your domain (for example `dapp.yourdomain.com`).
+
+This project defaults to `base: '/'`, so it works directly on a custom domain.
+
+### Option B: GitHub Pages (already wired by workflow)
+
+This repo now includes workflow:
+
+- `.github/workflows/deploy-github-pages-simple.yml`
+
+Steps:
+
+1. Push to `main` branch.
+2. In GitHub repo settings:
+   - **Pages** -> Source: **GitHub Actions**
+3. Wait for workflow `Deploy to GitHub Pages (Simple)` to finish.
+4. Access URL:
+   - `https://<your-user>.github.io/<your-repo>/`
+
+For custom root domain on GitHub Pages:
+
+1. In repo **Settings** -> **Secrets and variables** -> **Actions** -> **Variables**, add:
+   - `VITE_BASE_PATH=/`
+2. In **Pages** settings, set your custom domain.
+3. (Optional) Add `public/CNAME` with your domain and redeploy.
+
 ## Notes
 
 - Network scope is Nile-only in v1.

@@ -5,7 +5,8 @@ import { nodePolyfills } from 'vite-plugin-node-polyfills';
 // https://vite.dev/config/
 // biome-ignore lint/style/noDefaultExport: <explanation>
 export default defineConfig({
-  base: '/',
+  // `VITE_BASE_PATH` allows easy deploy to sub-path hosts like GitHub Pages.
+  base: process.env.VITE_BASE_PATH || '/',
   build: {
     outDir: 'dist',
   },
