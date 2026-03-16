@@ -12,6 +12,8 @@ const baseProps = {
     signTransaction: { supported: true },
     signMessage: { supported: true },
     typedDataSign: { supported: true },
+    providerRequest: { supported: true },
+    tip6963: { supported: true },
     switchChain: { supported: true },
     permissionedSigning: { supported: true },
   },

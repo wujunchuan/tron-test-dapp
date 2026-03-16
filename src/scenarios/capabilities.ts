@@ -2,8 +2,13 @@ import type { WalletContextState } from '@tronweb3/tronwallet-adapter-react-hook
 import { NILE_CHAIN_ID } from './fixtures';
 import type { CapabilityMap, CapabilitySupport } from './types';
 
+interface TronRequestArguments {
+  method: string;
+  params?: unknown[] | Record<string, unknown>;
+}
+
 interface TronInjectedObject {
-  request?: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>;
+  request?: (args: TronRequestArguments) => Promise<unknown>;
   tronWeb?: {
     trx?: TronInjectedTrx;
   };
@@ -14,17 +19,21 @@ interface TronInjectedTrx {
   _signTypedData?: (...args: unknown[]) => Promise<string>;
 }
 
-interface TypedDataRequestProvider {
-  name: 'tron.request' | 'tronLink.request';
-  request: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>;
+interface TronInjectedWindow {
+  tron?: TronInjectedObject;
+  tronLink?: TronInjectedObject;
+  tronWeb?: TronInjectedObject['tronWeb'] & {
+    request?: (args: TronRequestArguments) => Promise<unknown>;
+  };
+}
+
+export interface RequestProvider {
+  name: 'tron.request' | 'tronLink.request' | 'tronWeb.request';
+  request: (args: TronRequestArguments) => Promise<unknown>;
 }
 
 const getInjectedTrx = (): TronInjectedTrx | undefined => {
-  const globalWindow = window as Window & {
-    tron?: TronInjectedObject;
-    tronLink?: TronInjectedObject;
-    tronWeb?: TronInjectedObject['tronWeb'];
-  };
+  const globalWindow = window as Window & TronInjectedWindow;
 
   return globalWindow.tron?.tronWeb?.trx ?? globalWindow.tronLink?.tronWeb?.trx ?? globalWindow.tronWeb?.trx;
 };
@@ -34,27 +43,46 @@ const support = (supported: boolean, reason?: string): CapabilitySupport => ({
   reason: supported ? undefined : reason,
 });
 
-export const getTypedDataRequestProvider = (): TypedDataRequestProvider | null => {
-  const globalWindow = window as Window & {
-    tron?: TronInjectedObject;
-    tronLink?: TronInjectedObject;
-  };
+export const getRequestProviders = (): RequestProvider[] => {
+  const globalWindow = window as Window & TronInjectedWindow;
+  const providers: RequestProvider[] = [];
 
   if (typeof globalWindow.tron?.request === 'function') {
-    return {
+    providers.push({
       name: 'tron.request',
       request: globalWindow.tron.request.bind(globalWindow.tron),
-    };
+    });
   }
 
   if (typeof globalWindow.tronLink?.request === 'function') {
-    return {
+    providers.push({
       name: 'tronLink.request',
       request: globalWindow.tronLink.request.bind(globalWindow.tronLink),
-    };
+    });
   }
 
-  return null;
+  if (typeof globalWindow.tronWeb?.request === 'function') {
+    providers.push({
+      name: 'tronWeb.request',
+      request: globalWindow.tronWeb.request.bind(globalWindow.tronWeb),
+    });
+  }
+
+  const uniqueProviders: RequestProvider[] = [];
+  const seenRequests = new Set<unknown>();
+  for (const provider of providers) {
+    if (seenRequests.has(provider.request)) {
+      continue;
+    }
+    seenRequests.add(provider.request);
+    uniqueProviders.push(provider);
+  }
+
+  return uniqueProviders;
+};
+
+export const getTypedDataRequestProvider = (): RequestProvider | null => {
+  return getRequestProviders()[0] ?? null;
 };
 
 export const detectCapabilities = (wallet: WalletContextState): CapabilityMap => {
@@ -64,6 +92,11 @@ export const detectCapabilities = (wallet: WalletContextState): CapabilityMap =>
   } | null;
 
   const typedDataSupported = Boolean(getTypedDataRequestProvider() ?? getTypedDataSigner());
+  const providerRequestSupported = getRequestProviders().length > 0;
+  const tip6963Supported =
+    typeof window.addEventListener === 'function' &&
+    typeof window.dispatchEvent === 'function' &&
+    typeof window.CustomEvent === 'function';
 
   return {
     signTransaction: support(
@@ -74,6 +107,14 @@ export const detectCapabilities = (wallet: WalletContextState): CapabilityMap =>
     typedDataSign: support(
       typedDataSupported,
       'Injected wallet does not expose provider.request or trx.signTypedData/_signTypedData for Tron typed-data signing.',
+    ),
+    providerRequest: support(
+      providerRequestSupported,
+      'Injected wallet does not expose TIP-1193/TIP-1102 request() interface.',
+    ),
+    tip6963: support(
+      tip6963Supported,
+      'Current browser environment does not expose TIP-6963 announce/request event APIs.',
     ),
     switchChain: support(typeof adapter?.switchChain === 'function', 'Wallet adapter does not expose switchChain().'),
     permissionedSigning: support(

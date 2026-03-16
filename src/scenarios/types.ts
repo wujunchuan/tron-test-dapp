@@ -3,9 +3,16 @@ import type { TronWeb } from 'tronweb';
 import type { NileFixtureConfig } from './fixtures';
 
 export const SCENARIO_IDS = [
+  'tip1193RequestAccounts',
+  'legacyRequestAccounts',
+  'tip6963ProviderDiscovery',
   'sendTRX',
   'sendUSDT',
   'signMessage',
+  'watchAssetTRC10',
+  'watchAssetTRC20',
+  'watchAssetTRC721',
+  'switchChainRequest',
   'trc20Approve',
   'trc20TransferFrom',
   'dexSwapExactIn',
@@ -23,6 +30,8 @@ export const CAPABILITY_KEYS = [
   'signTransaction',
   'signMessage',
   'typedDataSign',
+  'providerRequest',
+  'tip6963',
   'switchChain',
   'permissionedSigning',
 ] as const;
@@ -105,6 +114,7 @@ export interface ScenarioDefinition {
   title: string;
   description: string;
   requires: CapabilityKey[];
+  requiresConnection?: boolean;
   supportsBroadcast: boolean;
   highRisk?: boolean;
   fields: ScenarioField[];

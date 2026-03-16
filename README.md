@@ -2,7 +2,7 @@
 
 A wallet-compatibility test dapp focused on real Tron DApp interaction patterns.
 
-This v1 release is Nile-only and ships a 12-scenario matrix with standardized diagnostics and JSON export.
+This v1 release is Nile-only and ships a 19-scenario matrix with standardized diagnostics and JSON export.
 
 ## Features
 
@@ -12,20 +12,27 @@ This v1 release is Nile-only and ships a 12-scenario matrix with standardized di
 - Global JSON export for compatibility snapshots
 - Legacy test IDs preserved for existing `sendTRX`, `sendUSDT`, and `signMessage` consumers
 
-### Scenario Matrix (12)
+### Scenario Matrix (19)
 
-1. `sendTRX`
-2. `sendUSDT`
-3. `signMessage`
-4. `trc20Approve`
-5. `trc20TransferFrom`
-6. `dexSwapExactIn`
-7. `resourceFreezeUnfreeze`
-8. `resourceDelegateUndelegate`
-9. `permissionsAndMultisigSignOnly` (sign-only by default)
-10. `signTypedData`
-11. `trc10Transfer`
-12. `deployContractAndInitCall`
+1. `tip1193RequestAccounts`
+2. `legacyRequestAccounts`
+3. `tip6963ProviderDiscovery`
+4. `sendTRX`
+5. `sendUSDT`
+6. `signMessage`
+7. `watchAssetTRC10`
+8. `watchAssetTRC20`
+9. `watchAssetTRC721`
+10. `switchChainRequest`
+11. `trc20Approve`
+12. `trc20TransferFrom`
+13. `dexSwapExactIn`
+14. `resourceFreezeUnfreeze`
+15. `resourceDelegateUndelegate`
+16. `permissionsAndMultisigSignOnly` (sign-only by default)
+17. `signTypedData`
+18. `trc10Transfer`
+19. `deployContractAndInitCall`
 
 ## Prerequisites
 
@@ -97,5 +104,6 @@ yarn test --run
 ## Notes
 
 - Network scope is Nile-only in v1.
+- Includes TronLink Active Requests coverage for `eth_requestAccounts`, `tron_requestAccounts`, `wallet_watchAsset`, `wallet_switchEthereumChain`, and TIP-6963 provider discovery.
 - If fixture validation fails, the app surfaces actionable warnings/errors at startup.
 - Multi-sig/permission scenario is intentionally sign-only to reduce account-lock risk.

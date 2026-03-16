@@ -80,7 +80,7 @@ export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastR
   const [inputValues, setInputValues] = useState<ScenarioInputValues>(() => buildInitialValues(definition));
   const [loadingMode, setLoadingMode] = useState<ScenarioRunMode | null>(null);
 
-  const disableActions = !context.wallet.connected;
+  const disableActions = definition.requiresConnection === false ? false : !context.wallet.connected;
 
   const missingCapabilityReason = useMemo(() => {
     for (const capability of definition.requires) {

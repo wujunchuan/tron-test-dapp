@@ -64,6 +64,25 @@ export const dataTestIds = pathifyObject({
       amount: true,
     },
     scenarios: {
+      tip1193RequestAccounts: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+      },
+      legacyRequestAccounts: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+      },
+      tip6963ProviderDiscovery: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+        waitMs: true,
+      },
       sendTRX: {
         id: true,
         status: true,
@@ -77,6 +96,42 @@ export const dataTestIds = pathifyObject({
       signMessage: {
         id: true,
         status: true,
+      },
+      watchAssetTRC10: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+        tokenId: true,
+        symbol: true,
+        decimals: true,
+        image: true,
+      },
+      watchAssetTRC20: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+        tokenAddress: true,
+        symbol: true,
+        decimals: true,
+        image: true,
+      },
+      watchAssetTRC721: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+        tokenAddress: true,
+        symbol: true,
+        image: true,
+      },
+      switchChainRequest: {
+        id: true,
+        status: true,
+        sign: true,
+        result: true,
+        chainId: true,
       },
       trc20Approve: {
         id: true,

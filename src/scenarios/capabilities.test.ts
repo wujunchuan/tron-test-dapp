@@ -22,6 +22,8 @@ describe('detectCapabilities', () => {
     expect(capabilities.signTransaction.supported).toBe(false);
     expect(capabilities.signMessage.supported).toBe(false);
     expect(capabilities.typedDataSign.supported).toBe(false);
+    expect(capabilities.providerRequest.supported).toBe(false);
+    expect(capabilities.tip6963.supported).toBe(true);
     expect(capabilities.permissionedSigning.supported).toBe(false);
     expect(capabilities.switchChain.supported).toBe(false);
   });
@@ -51,6 +53,8 @@ describe('detectCapabilities', () => {
     expect(capabilities.signTransaction.supported).toBe(true);
     expect(capabilities.signMessage.supported).toBe(true);
     expect(capabilities.typedDataSign.supported).toBe(true);
+    expect(capabilities.providerRequest.supported).toBe(false);
+    expect(capabilities.tip6963.supported).toBe(true);
     expect(capabilities.permissionedSigning.supported).toBe(true);
     expect(capabilities.switchChain.supported).toBe(true);
   });
@@ -66,5 +70,6 @@ describe('detectCapabilities', () => {
     const capabilities = detectCapabilities(buildWalletState());
 
     expect(capabilities.typedDataSign.supported).toBe(true);
+    expect(capabilities.providerRequest.supported).toBe(true);
   });
 });

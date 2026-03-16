@@ -3,12 +3,12 @@ import { scenarioDefinitions } from './definitions';
 import { SCENARIO_IDS } from './types';
 
 describe('scenario registry', () => {
-  test('contains all 12 scenarios with unique IDs', () => {
+  test('contains all registered scenarios with unique IDs', () => {
     const registeredIds = scenarioDefinitions.map((scenario) => scenario.id);
     const uniqueIds = new Set(registeredIds);
 
-    expect(registeredIds).toHaveLength(12);
-    expect(uniqueIds.size).toBe(12);
+    expect(registeredIds).toHaveLength(SCENARIO_IDS.length);
+    expect(uniqueIds.size).toBe(SCENARIO_IDS.length);
     expect([...uniqueIds].sort()).toEqual([...SCENARIO_IDS].sort());
   });
 
