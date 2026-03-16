@@ -1313,7 +1313,7 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
         key: "tokenId",
         label: "TRC-10 Token ID",
         type: "text",
-        defaultValue: "1000001",
+        defaultValue: "1005416",
         testId: testIds.testPage.scenarios.trc10Transfer.tokenId,
       },
       {

@@ -1,22 +1,27 @@
 #!/usr/bin/env node
 
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { TronWeb } from 'tronweb';
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { TronWeb } from "tronweb";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const repoRoot = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(__dirname, "..");
 
-const NILE_FULL_HOST = 'https://nile.trongrid.io';
-const NILE_CHAIN_ID = '0xcd8690dc';
-const DEFAULT_USDT = 'TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj';
-const DEFAULT_RECIPIENT = 'TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx';
+const NILE_FULL_HOST = "https://nile.trongrid.io";
+const NILE_CHAIN_ID = "0xcd8690dc";
+const DEFAULT_USDT = "TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj";
+const DEFAULT_RECIPIENT = "TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx";
 
 const readArtifact = async (name) => {
-  const filePath = path.join(repoRoot, 'scripts', 'fixtures-artifacts', `${name}.json`);
-  const raw = await fs.readFile(filePath, 'utf8');
+  const filePath = path.join(
+    repoRoot,
+    "scripts",
+    "fixtures-artifacts",
+    `${name}.json`,
+  );
+  const raw = await fs.readFile(filePath, "utf8");
   return JSON.parse(raw);
 };
 
@@ -26,7 +31,12 @@ const sleep = async (durationMs) => {
   });
 };
 
-const waitForTxInfo = async (tronWeb, txid, maxAttempts = 20, intervalMs = 1500) => {
+const waitForTxInfo = async (
+  tronWeb,
+  txid,
+  maxAttempts = 20,
+  intervalMs = 1500,
+) => {
   let lastInfo = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -44,10 +54,18 @@ const waitForTxInfo = async (tronWeb, txid, maxAttempts = 20, intervalMs = 1500)
     }
   }
 
-  throw new Error(`Timed out waiting for transaction confirmation for ${txid}. Last info: ${JSON.stringify(lastInfo)}`);
+  throw new Error(
+    `Timed out waiting for transaction confirmation for ${txid}. Last info: ${JSON.stringify(lastInfo)}`,
+  );
 };
 
-const deployContract = async ({ tronWeb, ownerAddress, privateKey, name, artifact }) => {
+const deployContract = async ({
+  tronWeb,
+  ownerAddress,
+  privateKey,
+  name,
+  artifact,
+}) => {
   console.log(`Deploying ${name}...`);
 
   const unsignedTx = await tronWeb.transactionBuilder.createSmartContract(
@@ -67,7 +85,9 @@ const deployContract = async ({ tronWeb, ownerAddress, privateKey, name, artifac
   const signedTx = await tronWeb.trx.sign(unsignedTx, privateKey);
   const broadcast = await tronWeb.trx.sendRawTransaction(signedTx);
   if (!broadcast.result) {
-    throw new Error(`Failed to broadcast ${name} deployment: ${broadcast.code ?? 'UNKNOWN'} ${broadcast.message ?? ''}`);
+    throw new Error(
+      `Failed to broadcast ${name} deployment: ${broadcast.code ?? "UNKNOWN"} ${broadcast.message ?? ""}`,
+    );
   }
 
   const txid = broadcast.txid || broadcast.transaction?.txID || unsignedTx.txID;
@@ -76,9 +96,12 @@ const deployContract = async ({ tronWeb, ownerAddress, privateKey, name, artifac
   }
 
   const txInfo = await waitForTxInfo(tronWeb, txid);
-  const contractAddressHex = txInfo.contract_address || unsignedTx.contract_address;
+  const contractAddressHex =
+    txInfo.contract_address || unsignedTx.contract_address;
   if (!contractAddressHex) {
-    throw new Error(`Unable to determine deployed contract address for ${name}.`);
+    throw new Error(
+      `Unable to determine deployed contract address for ${name}.`,
+    );
   }
 
   const contractAddress = tronWeb.address.fromHex(contractAddressHex);
@@ -101,9 +124,9 @@ const buildFixturePayload = ({
 }) => {
   return {
     status,
-    version: '1.0.0',
+    version: "1.0.0",
     network: {
-      key: 'nile',
+      key: "nile",
       chainId: NILE_CHAIN_ID,
       fullHost: NILE_FULL_HOST,
     },
@@ -113,7 +136,7 @@ const buildFixturePayload = ({
       dexRouter: routerAddress,
     },
     tokens: {
-      trc10TokenId: process.env.NILE_TRC10_TOKEN_ID || '1000001',
+      trc10TokenId: process.env.NILE_TRC10_TOKEN_ID || "1005416",
     },
     addresses: {
       defaultRecipient: process.env.VITE_DEFAULT_RECIPIENT || DEFAULT_RECIPIENT,
@@ -128,33 +151,42 @@ const buildFixturePayload = ({
     },
     metadata: {
       generatedAt: new Date().toISOString(),
-      generatedBy: 'scripts/deploy-nile-fixtures.mjs',
+      generatedBy: "scripts/deploy-nile-fixtures.mjs",
       notes:
-        status === 'active'
-          ? 'Contracts deployed on Nile and fixture refreshed.'
-          : 'Template fixture only. Set NILE_DEPLOYER_PRIVATE_KEY to deploy dedicated contracts.',
+        status === "active"
+          ? "Contracts deployed on Nile and fixture refreshed."
+          : "Template fixture only. Set NILE_DEPLOYER_PRIVATE_KEY to deploy dedicated contracts.",
     },
   };
 };
 
 const writeFixtureFile = async (payload) => {
-  const fixturePath = path.join(repoRoot, 'public', 'fixtures', 'nile-fixtures.json');
+  const fixturePath = path.join(
+    repoRoot,
+    "public",
+    "fixtures",
+    "nile-fixtures.json",
+  );
   await fs.mkdir(path.dirname(fixturePath), { recursive: true });
-  await fs.writeFile(fixturePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  await fs.writeFile(
+    fixturePath,
+    `${JSON.stringify(payload, null, 2)}\n`,
+    "utf8",
+  );
   console.log(`Fixture file written: ${fixturePath}`);
 };
 
 const main = async () => {
-  const templateOnly = process.env.NILE_TEMPLATE_ONLY === 'true';
-  const privateKey = process.env.NILE_DEPLOYER_PRIVATE_KEY || '';
-  const tronProApiKey = process.env.VITE_TRON_PRO_API_KEY || '';
+  const templateOnly = process.env.NILE_TEMPLATE_ONLY === "true";
+  const privateKey = process.env.NILE_DEPLOYER_PRIVATE_KEY || "";
+  const tronProApiKey = process.env.VITE_TRON_PRO_API_KEY || "";
   const usdt = process.env.NILE_USDT_ADDRESS || DEFAULT_USDT;
 
-  const deployTargetArtifact = await readArtifact('DeployTarget');
+  const deployTargetArtifact = await readArtifact("DeployTarget");
 
   if (templateOnly || !privateKey) {
     const payload = buildFixturePayload({
-      status: 'template',
+      status: "template",
       ownerAddress: process.env.NILE_TEMPLATE_OWNER || DEFAULT_RECIPIENT,
       usdt,
       spenderAddress: process.env.NILE_SPENDER_ADDRESS || DEFAULT_RECIPIENT,
@@ -164,14 +196,16 @@ const main = async () => {
 
     await writeFixtureFile(payload);
 
-    console.log('Template fixture generated.');
-    console.log('To deploy real fixture contracts set NILE_DEPLOYER_PRIVATE_KEY and re-run yarn fixtures:nile.');
+    console.log("Template fixture generated.");
+    console.log(
+      "To deploy real fixture contracts set NILE_DEPLOYER_PRIVATE_KEY and re-run yarn fixtures:nile.",
+    );
     return;
   }
 
   const headers = tronProApiKey
     ? {
-        'TRON-PRO-API-KEY': tronProApiKey,
+        "TRON-PRO-API-KEY": tronProApiKey,
       }
     : undefined;
 
@@ -183,19 +217,21 @@ const main = async () => {
 
   const ownerAddress = tronWeb.address.fromPrivateKey(privateKey);
   if (!ownerAddress) {
-    throw new Error('Failed to derive owner address from NILE_DEPLOYER_PRIVATE_KEY.');
+    throw new Error(
+      "Failed to derive owner address from NILE_DEPLOYER_PRIVATE_KEY.",
+    );
   }
 
   console.log(`Deployer address: ${ownerAddress}`);
 
-  const spenderArtifact = await readArtifact('TestSpender');
-  const routerArtifact = await readArtifact('TestRouter');
+  const spenderArtifact = await readArtifact("TestSpender");
+  const routerArtifact = await readArtifact("TestRouter");
 
   const spenderDeployment = await deployContract({
     tronWeb,
     ownerAddress,
     privateKey,
-    name: 'TestSpender',
+    name: "TestSpender",
     artifact: spenderArtifact,
   });
 
@@ -203,12 +239,12 @@ const main = async () => {
     tronWeb,
     ownerAddress,
     privateKey,
-    name: 'TestRouter',
+    name: "TestRouter",
     artifact: routerArtifact,
   });
 
   const payload = buildFixturePayload({
-    status: 'active',
+    status: "active",
     ownerAddress,
     usdt,
     spenderAddress: spenderDeployment.address,
@@ -218,14 +254,14 @@ const main = async () => {
 
   await writeFixtureFile(payload);
 
-  console.log('Nile fixture deployment completed successfully.');
+  console.log("Nile fixture deployment completed successfully.");
   console.log(`USDT: ${payload.contracts.usdt}`);
   console.log(`Spender: ${payload.contracts.trc20Spender}`);
   console.log(`Router: ${payload.contracts.dexRouter}`);
 };
 
 main().catch((error) => {
-  console.error('Failed to generate Nile fixtures:');
+  console.error("Failed to generate Nile fixtures:");
   console.error(error);
   process.exit(1);
 });
