@@ -15,7 +15,7 @@
     "trc10TokenId": "1000001"
   },
   "addresses": {
-    "defaultRecipient": "TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx",
+    "defaultRecipient": "TTvxvF95htck6qV3eHWRp6QC9xd9Vn6F7u",
     "delegateReceiver": "TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx",
     "permissionCoSigner": "TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx"
   },
@@ -77,8 +77,8 @@
     }
   },
   "metadata": {
-    "generatedAt": "template",
-    "generatedBy": "repository-default",
-    "notes": "Run yarn fixtures:nile to deploy TestSpender and TestRouter and refresh addresses."
+    "generatedAt": "2026-03-16T07:44:42.108Z",
+    "generatedBy": "scripts/deploy-nile-fixtures.mjs",
+    "notes": "Template fixture only. Set NILE_DEPLOYER_PRIVATE_KEY to deploy dedicated contracts."
   }
 }
