@@ -23,6 +23,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8081",
     "build": "tsc -b && vite build && tsc --project tsconfig.test.json --outDir dist",
+    "fixtures:nile": "node ./scripts/deploy-nile-fixtures.mjs",
+    "fixtures:nile:template": "NILE_TEMPLATE_ONLY=true node ./scripts/deploy-nile-fixtures.mjs",
     "format": "biome format",
     "format:fix": "biome format --write",
     "lint": "yarn lint:biome && yarn format && yarn lint:constraints && yarn lint:misc --check && yarn lint:dependencies --check && yarn lint:changelog",

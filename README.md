@@ -1,77 +1,99 @@
-# MetaMask Test Dapp Multichain for Tron
+# Tron Test DApp Compatibility Matrix (Nile)
 
-A test dapp for the MetaMask Multichain API on Tron.
+A wallet-compatibility test dapp focused on real Tron DApp interaction patterns.
+
+This v1 release is Nile-only and ships a 12-scenario matrix with standardized diagnostics and JSON export.
+
+## Features
+
+- Unified scenario engine (`prepare -> sign -> optional broadcast -> confirm -> parse`)
+- Capability detection and explicit unsupported states
+- Structured results (wallet, chain, payload, raw response, txid/signature, errors, timing)
+- Global JSON export for compatibility snapshots
+- Legacy test IDs preserved for existing `sendTRX`, `sendUSDT`, and `signMessage` consumers
+
+### Scenario Matrix (12)
+
+1. `sendTRX`
+2. `sendUSDT`
+3. `signMessage`
+4. `trc20Approve`
+5. `trc20TransferFrom`
+6. `dexSwapExactIn`
+7. `resourceFreezeUnfreeze`
+8. `resourceDelegateUndelegate`
+9. `permissionsAndMultisigSignOnly` (sign-only by default)
+10. `signTypedData`
+11. `trc10Transfer`
+12. `deployContractAndInitCall`
 
 ## Prerequisites
 
-- Node.js (version 18 or higher)
-- Yarn package manager
+- Node.js 18+
+- Yarn 4+
 
-## Environment Setup
-
-### 1. Clone and Install Dependencies
+## Setup
 
 ```bash
-git clone <repository-url>
-cd test-dapp-tron
 yarn install
-```
-
-### 2. Configure Environment Variables (Optional)
-
-For basic testing, you can use the public TronGrid API (rate limited). For production use or higher rate limits, get an API key from [TronGrid](https://www.trongrid.io/).
-
-Copy the example environment file:
-
-```bash
 cp .env.example .env
 ```
 
-If you have a TRON PRO API key, edit the `.env` file:
+Optional `.env` values:
 
 ```env
-# TRON PRO API Key (optional)
-# Get your API key from: https://www.trongrid.io/
-VITE_TRON_PRO_API_KEY=your-tron-pro-api-key-here
-
-# Default recipient address for testing (optional)
-# If not provided, uses a default test address
-VITE_DEFAULT_RECIPIENT=your-custom-test-address
+VITE_TRON_PRO_API_KEY=
+VITE_DEFAULT_RECIPIENT=
 ```
 
-**Note**: If no API key is provided, the application will use the public API which has rate limits but works for basic testing.
+## Nile Fixture Pipeline
 
-### 3. Development
+Fixture file path:
 
-Start the development server:
+- `public/fixtures/nile-fixtures.json`
+
+Generate template fixture (no deployment):
+
+```bash
+yarn fixtures:nile:template
+```
+
+Deploy fixture contracts to Nile and regenerate addresses:
+
+```bash
+NILE_DEPLOYER_PRIVATE_KEY=your_private_key yarn fixtures:nile
+```
+
+Optional deploy env vars:
+
+- `NILE_USDT_ADDRESS` (default: Nile USDT)
+- `NILE_TRC10_TOKEN_ID`
+- `NILE_DELEGATE_RECEIVER`
+- `NILE_PERMISSION_COSIGNER`
+- `VITE_TRON_PRO_API_KEY`
+
+## Development
 
 ```bash
 yarn dev
 ```
 
-The application will be available at `http://localhost:8081`.
+App URL: `http://localhost:8081`
 
-### 4. Build for Production
+## Build
 
 ```bash
 yarn build
 ```
 
-## Usage
+## Testing
 
-Once the development server is running, you can:
+```bash
+yarn test --run
+```
 
-1. Connect your Tron wallet (TronLink, MetaMask, etc.)
-2. Test message signing functionality
-3. Test TRX transfers
-4. Test USDT TRC-20 transfers
+## Notes
 
-## Configuration
-
-The application supports multiple Tron networks:
-
-- **Mainnet**: Production network
-- **Shasta**: Testnet for development
-- **Nile**: Alternative testnet
-
-Network configuration and contract addresses are managed in `src/config.ts`.
+- Network scope is Nile-only in v1.
+- If fixture validation fails, the app surfaces actionable warnings/errors at startup.
+- Multi-sig/permission scenario is intentionally sign-only to reduce account-lock risk.

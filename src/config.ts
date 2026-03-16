@@ -7,18 +7,12 @@ export const USDT_CONTRACT_ADDRESS = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
  * TRON PRO API Key from environment variables.
  * Leave empty to use public API (rate limited).
  */
-export const TRON_PRO_API_KEY = process.env.VITE_TRON_PRO_API_KEY || '';
+export const TRON_PRO_API_KEY = import.meta.env.VITE_TRON_PRO_API_KEY || '';
 
 /**
  * Contract addresses by network.
  */
 export const CONTRACT_ADDRESSES = {
-  mainnet: {
-    USDT: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', // Mainnet USDT
-  },
-  shasta: {
-    USDT: 'TG3XXyExBkPp9nzdajDZsozEu4BkaSJozs', // Shasta testnet USDT-like token
-  },
   nile: {
     USDT: 'TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj', // Nile testnet USDT
   },
@@ -28,19 +22,9 @@ export const CONTRACT_ADDRESSES = {
  * The default Tron network configurations.
  */
 export const TRON_NETWORKS = {
-  mainnet: {
-    fullHost: 'https://api.trongrid.io',
-    name: 'Mainnet',
-    chainId: '0x2b6653dc',
-  },
-  shasta: {
-    fullHost: 'https://api.shasta.trongrid.io',
-    name: 'Shasta Testnet',
-    chainId: '0x94a9059e',
-  },
   nile: {
     fullHost: 'https://nile.trongrid.io',
-    name: 'Nile Testnet',
+    name: 'Nile',
     chainId: '0xcd8690dc',
   },
 };
@@ -49,12 +33,7 @@ export const TRON_NETWORKS = {
  * Get the default network key.
  */
 export const getDefaultNetworkKey = (): keyof typeof TRON_NETWORKS => {
-  // Find the key of DEFAULT_NETWORK
-  return (
-    (Object.keys(TRON_NETWORKS) as Array<keyof typeof TRON_NETWORKS>).find(
-      (key) => TRON_NETWORKS[key] === DEFAULT_NETWORK,
-    ) || 'mainnet'
-  );
+  return 'nile';
 };
 
 /**
@@ -78,7 +57,7 @@ export const getTronWebConfig = (network: keyof typeof TRON_NETWORKS = getDefaul
  * Get contract address for a specific network and contract type.
  */
 export const getContractAddress = (
-  contract: keyof typeof CONTRACT_ADDRESSES.mainnet,
+  contract: keyof typeof CONTRACT_ADDRESSES.nile,
   network: keyof typeof TRON_NETWORKS = getDefaultNetworkKey(),
 ) => {
   return CONTRACT_ADDRESSES[network][contract];
@@ -87,10 +66,10 @@ export const getContractAddress = (
 /**
  * The default network to use in the tests.
  */
-export const DEFAULT_NETWORK = TRON_NETWORKS.shasta;
+export const DEFAULT_NETWORK = TRON_NETWORKS.nile;
 
 /**
  * Default recipient address for testing transactions.
  * Can be overridden with VITE_DEFAULT_RECIPIENT environment variable.
  */
-export const DEFAULT_RECIPIENT = process.env.VITE_DEFAULT_RECIPIENT || 'TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx'; // Known mainnet address
+export const DEFAULT_RECIPIENT = import.meta.env.VITE_DEFAULT_RECIPIENT || 'TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx'; // Known test address
