@@ -37,6 +37,12 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
 
+      - name: Activate Yarn 4.1.1
+        run: corepack prepare yarn@4.1.1 --activate
+
+      - name: Check Yarn version
+        run: yarn --version
+
       - name: Install dependencies
         run: yarn install --immutable
 
