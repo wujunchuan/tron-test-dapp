@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { FC } from "react";
 
 interface TransactionHashProps {
   hash: string;
@@ -12,7 +12,11 @@ export const TransactionHash: FC<TransactionHashProps> = ({ hash, testId }) => {
       <pre data-testid={testId} className="signedTransactions">
         {hash}
       </pre>
-      <a href={`https://tronscan.org/#/transaction/${hash}`} target="_blank" rel="noopener noreferrer">
+      <a
+        href={`https://nile.tronscan.org/#/transaction/${hash}`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         View on TronScan
       </a>
     </>
