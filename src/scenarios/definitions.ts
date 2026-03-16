@@ -1,5 +1,9 @@
 import type { Transaction } from "@tronweb3/tronwallet-abstract-adapter";
-import { DEFAULT_RECIPIENT } from "../config";
+import {
+  DEFAULT_RECIPIENT,
+  DEFAULT_SPENDER_ADDRESS,
+  DEFAULT_SPENDER_CONTRACT,
+} from "../config";
 import { dataTestIds } from "../test";
 import {
   createResultBase,
@@ -11,7 +15,7 @@ import {
   markStepSkipped,
   runScenarioStep,
 } from "./engine";
-import { getTypedDataSigner } from "./capabilities";
+import { getTypedDataRequestProvider, getTypedDataSigner } from "./capabilities";
 import { NILE_CHAIN_ID, NILE_NETWORK_KEY } from "./fixtures";
 import {
   getStringField,
@@ -78,6 +82,155 @@ const requireWalletAddress = (context: ScenarioExecutionContext): string => {
     );
   }
   return address;
+};
+
+class TypedDataUnsupportedError extends Error {
+  diagnostics?: unknown;
+
+  constructor(message: string, diagnostics?: unknown) {
+    super(message);
+    this.name = "TypedDataUnsupportedError";
+    this.diagnostics = diagnostics;
+  }
+}
+
+type TypedDataField = {
+  name: string;
+  type: string;
+};
+
+const TYPED_DATA_RPC_METHODS = [
+  "tron_signTypedData_v4",
+  "eth_signTypedData_v4",
+  "tron_signTypedData",
+  "eth_signTypedData",
+] as const;
+
+const TYPED_DATA_UNSUPPORTED_PATTERNS = [
+  "replace is not a function",
+  "private key",
+  "method not found",
+  "does not support",
+  "not support",
+  "not implemented",
+  "unsupported",
+];
+
+const toErrorDiagnostic = (error: unknown) => {
+  if (error instanceof Error) {
+    const typedError = error as Error & {
+      code?: string | number;
+      data?: unknown;
+    };
+
+    return {
+      name: typedError.name,
+      message: typedError.message,
+      code: typedError.code,
+      data: typedError.data,
+    };
+  }
+
+  return {
+    message: typeof error === "string" ? error : "Unknown error",
+    raw: error,
+  };
+};
+
+const isUserRejectedError = (error: unknown): boolean => {
+  const typedError = error as {
+    code?: string | number;
+    message?: string;
+  };
+  const code = typedError?.code;
+  const message = String(typedError?.message ?? error ?? "").toLowerCase();
+
+  if (code === 4001 || code === "4001") {
+    return true;
+  }
+
+  return (
+    message.includes("user rejected") ||
+    message.includes("user denied") ||
+    message.includes("rejected the request") ||
+    message.includes("cancel")
+  );
+};
+
+const isTypedDataUnsupportedError = (error: unknown): boolean => {
+  const typedError = error as {
+    code?: string | number;
+    message?: string;
+  };
+
+  if (typedError?.code === -32601 || typedError?.code === "-32601") {
+    return true;
+  }
+
+  const message = String(typedError?.message ?? error ?? "").toLowerCase();
+  return TYPED_DATA_UNSUPPORTED_PATTERNS.some((pattern) =>
+    message.includes(pattern),
+  );
+};
+
+const buildTypedDataRpcPayload = (
+  domain: Record<string, unknown>,
+  types: Record<string, TypedDataField[]>,
+  value: Record<string, unknown>,
+) => {
+  const primaryType = Object.keys(types)[0] ?? "CompatibilityTest";
+
+  return {
+    types: {
+      EIP712Domain: [
+        { name: "name", type: "string" },
+        { name: "version", type: "string" },
+        { name: "chainId", type: "uint256" },
+        { name: "verifyingContract", type: "address" },
+      ],
+      ...types,
+    },
+    primaryType,
+    domain,
+    message: value,
+  };
+};
+
+const extractTypedDataSignature = (response: unknown): string | null => {
+  if (typeof response === "string" && response.length > 0) {
+    return response;
+  }
+
+  if (Array.isArray(response) && typeof response[0] === "string") {
+    return response[0];
+  }
+
+  if (response && typeof response === "object") {
+    const candidate = response as {
+      result?: unknown;
+      signature?: unknown;
+      data?: unknown;
+      signedData?: unknown;
+    };
+
+    if (typeof candidate.signature === "string") {
+      return candidate.signature;
+    }
+
+    if (typeof candidate.result === "string") {
+      return candidate.result;
+    }
+
+    if (typeof candidate.data === "string") {
+      return candidate.data;
+    }
+
+    if (typeof candidate.signedData === "string") {
+      return candidate.signedData;
+    }
+  }
+
+  return null;
 };
 
 const runTransactionScenario = async ({
@@ -498,7 +651,7 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
         key: "spenderAddress",
         label: "Spender Address",
         type: "text",
-        defaultValue: defaultRecipientFallback,
+        defaultValue: DEFAULT_SPENDER_ADDRESS,
         testId: testIds.testPage.scenarios.trc20Approve.spenderAddress,
       },
       {
@@ -590,7 +743,7 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
         key: "spenderContract",
         label: "Spender Contract",
         type: "text",
-        defaultValue: defaultRecipientFallback,
+        defaultValue: DEFAULT_SPENDER_CONTRACT,
         testId: testIds.testPage.scenarios.trc20TransferFrom.spenderContract,
       },
       {
@@ -1218,8 +1371,9 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
       });
 
       try {
+        const requestProvider = getTypedDataRequestProvider();
         const signer = getTypedDataSigner();
-        if (!signer) {
+        if (!requestProvider && !signer) {
           return createUnsupportedResult(
             {
               scenarioId: "signTypedData",
@@ -1227,7 +1381,7 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
               context,
               requestPayload,
             },
-            "No typed-data signer was found on injected tronWeb.trx.",
+            "No typed-data signer was found on injected provider.request or tronWeb.trx.",
           );
         }
 
@@ -1252,15 +1406,117 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           nonce,
         };
 
+        const rpcPayload = buildTypedDataRpcPayload(domain, types, value);
+        const rpcPayloadJson = JSON.stringify(rpcPayload);
+
         await runScenarioStep(result, "prepare", async () => ({
-          signer: signer.name,
+          signerCandidates: [
+            requestProvider ? requestProvider.name : null,
+            signer ? signer.name : null,
+          ].filter(Boolean),
           domain,
           types,
           value,
+          rpcPayload,
         }));
 
-        const signature = await runScenarioStep(result, "sign", async () => {
-          return signer.signer(domain, types, value) as Promise<string>;
+        const signOutput = await runScenarioStep(result, "sign", async () => {
+          const providerAttempts: Array<{
+            source: string;
+            method: string;
+            params: unknown[];
+            response?: unknown;
+            error?: ReturnType<typeof toErrorDiagnostic>;
+          }> = [];
+
+          let providerNonUnsupportedError: unknown = null;
+
+          if (requestProvider) {
+            for (const method of TYPED_DATA_RPC_METHODS) {
+              const params = [ownerAddress, rpcPayloadJson];
+              try {
+                const response = await requestProvider.request({
+                  method,
+                  params,
+                });
+                const signature = extractTypedDataSignature(response);
+                providerAttempts.push({
+                  source: requestProvider.name,
+                  method,
+                  params,
+                  response,
+                });
+
+                if (!signature) {
+                  throw new Error(
+                    `Typed-data RPC ${method} returned a non-signature response.`,
+                  );
+                }
+
+                return {
+                  signature,
+                  signer: `${requestProvider.name}.${method}`,
+                  providerAttempts,
+                  rawSignatureResponse: response,
+                };
+              } catch (error) {
+                if (isUserRejectedError(error)) {
+                  throw error;
+                }
+
+                providerAttempts.push({
+                  source: requestProvider.name,
+                  method,
+                  params,
+                  error: toErrorDiagnostic(error),
+                });
+
+                if (!isTypedDataUnsupportedError(error)) {
+                  providerNonUnsupportedError = error;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (signer) {
+            try {
+              const signature = await signer.signer(domain, types, value);
+              return {
+                signature,
+                signer: signer.name,
+                providerAttempts,
+                rawSignatureResponse: signature,
+              };
+            } catch (error) {
+              if (!isTypedDataUnsupportedError(error)) {
+                throw error;
+              }
+
+              if (providerNonUnsupportedError) {
+                throw providerNonUnsupportedError;
+              }
+
+              throw new TypedDataUnsupportedError(
+                "Connected wallet does not support typed-data signing through provider.request or tronWeb.trx signer.",
+                {
+                  providerAttempts,
+                  signerError: toErrorDiagnostic(error),
+                },
+              );
+            }
+          }
+
+          if (providerNonUnsupportedError) {
+            throw providerNonUnsupportedError;
+          }
+
+          throw new TypedDataUnsupportedError(
+            "Connected wallet does not support typed-data signing through provider.request.",
+            {
+              providerAttempts,
+            },
+          );
         });
 
         markStepSkipped(result, "broadcast", {
@@ -1272,24 +1528,45 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
 
         const parsed = await runScenarioStep(result, "parse", async () => {
           return {
-            signer: signer.name,
-            signaturePrefix: signature.slice(0, 16),
+            signer: signOutput.signer,
+            signaturePrefix: signOutput.signature.slice(0, 16),
             nonce,
             message,
+            providerAttemptCount: signOutput.providerAttempts.length,
           };
         });
 
         markResultSuccess(result, {
-          signature,
+          signature: signOutput.signature,
           parsed,
           rawResponse: {
-            signature,
-            signer: signer.name,
+            signature: signOutput.signature,
+            signer: signOutput.signer,
+            providerAttempts: signOutput.providerAttempts,
+            rawSignatureResponse: signOutput.rawSignatureResponse,
+            rpcPayload,
           },
         });
 
         return result;
       } catch (error) {
+        if (error instanceof TypedDataUnsupportedError) {
+          return createUnsupportedResult(
+            {
+              scenarioId: "signTypedData",
+              mode,
+              context,
+              requestPayload,
+            },
+            error.message,
+            {
+              rawResponse: {
+                diagnostics: error.diagnostics,
+              },
+            },
+          );
+        }
+
         markResultError(result, error);
         return result;
       }

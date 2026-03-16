@@ -81,3 +81,17 @@ export const DEFAULT_NETWORK = TRON_NETWORKS.nile;
 export const DEFAULT_RECIPIENT =
   import.meta.env.VITE_DEFAULT_RECIPIENT ||
   "TEcjynxEx7bPfDByW1uwPgsLCBhqynvpQx"; // Known test address
+
+/**
+ * Global default spender address for TRC-20 approve flows.
+ * Can be overridden with VITE_DEFAULT_SPENDER_ADDRESS environment variable.
+ */
+export const DEFAULT_SPENDER_ADDRESS =
+  import.meta.env.VITE_DEFAULT_SPENDER_ADDRESS || DEFAULT_RECIPIENT;
+
+/**
+ * Global default spender contract for TRC-20 transferFrom flows.
+ * Can be overridden with VITE_DEFAULT_SPENDER_CONTRACT environment variable.
+ */
+export const DEFAULT_SPENDER_CONTRACT =
+  import.meta.env.VITE_DEFAULT_SPENDER_CONTRACT || DEFAULT_RECIPIENT;

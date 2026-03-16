@@ -13,6 +13,7 @@ const buildWalletState = (overrides: Record<string, unknown> = {}) => {
 describe('detectCapabilities', () => {
   test('returns unsupported when wallet methods are missing', () => {
     const globalWindow = window as any;
+    delete globalWindow.tron;
     delete globalWindow.tronWeb;
     delete globalWindow.tronLink;
 
@@ -27,6 +28,7 @@ describe('detectCapabilities', () => {
 
   test('detects typed data and permission features from injected wallet + adapter', () => {
     const globalWindow = window as any;
+    delete globalWindow.tron;
     globalWindow.tronWeb = {
       trx: {
         signTypedData: async () => '0xsigned',
@@ -51,5 +53,18 @@ describe('detectCapabilities', () => {
     expect(capabilities.typedDataSign.supported).toBe(true);
     expect(capabilities.permissionedSigning.supported).toBe(true);
     expect(capabilities.switchChain.supported).toBe(true);
+  });
+
+  test('detects typed data support from TIP-1193 provider request interface', () => {
+    const globalWindow = window as any;
+    delete globalWindow.tronWeb;
+    delete globalWindow.tronLink;
+    globalWindow.tron = {
+      request: async () => '0xsigned',
+    };
+
+    const capabilities = detectCapabilities(buildWalletState());
+
+    expect(capabilities.typedDataSign.supported).toBe(true);
   });
 });
