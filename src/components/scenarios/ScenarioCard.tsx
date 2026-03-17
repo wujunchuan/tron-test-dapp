@@ -66,6 +66,75 @@ const statusColorMap: Record<ScenarioResult['status'], string> = {
   unsupported: '#ef6c00',
 };
 
+interface VerificationLeaf {
+  method?: string;
+  expectedAddress?: string | null;
+  recoveredAddresses?: unknown;
+  matched?: boolean;
+  error?: {
+    message?: string;
+  };
+}
+
+interface VerificationDisplayEntry {
+  label: string;
+  method: string;
+  expectedAddress: string;
+  recoveredAddresses: string[];
+  matched: boolean | null;
+  errorMessage?: string;
+}
+
+const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isVerificationLeaf = (value: unknown): value is VerificationLeaf => {
+  if (!isObjectRecord(value)) {
+    return false;
+  }
+
+  return (
+    'method' in value ||
+    'expectedAddress' in value ||
+    'recoveredAddresses' in value ||
+    'matched' in value ||
+    'error' in value
+  );
+};
+
+const toDisplayEntries = (value: unknown, labelPrefix = 'signatureVerification'): VerificationDisplayEntry[] => {
+  if (isVerificationLeaf(value)) {
+    const recoveredRaw = value.recoveredAddresses;
+    const recoveredAddresses = Array.isArray(recoveredRaw)
+      ? recoveredRaw.filter((item): item is string => typeof item === 'string')
+      : [];
+
+    return [
+      {
+        label: labelPrefix,
+        method: typeof value.method === 'string' ? value.method : 'unknown',
+        expectedAddress:
+          typeof value.expectedAddress === 'string' && value.expectedAddress.length > 0
+            ? value.expectedAddress
+            : '-',
+        recoveredAddresses,
+        matched: typeof value.matched === 'boolean' ? value.matched : null,
+        errorMessage: value.error?.message,
+      },
+    ];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => toDisplayEntries(item, `${labelPrefix}[${index}]`));
+  }
+
+  if (isObjectRecord(value)) {
+    return Object.entries(value).flatMap(([key, child]) => toDisplayEntries(child, `${labelPrefix}.${key}`));
+  }
+
+  return [];
+};
+
 const buildInitialValues = (definition: ScenarioDefinition): ScenarioInputValues => {
   const values: ScenarioInputValues = {};
 
@@ -79,8 +148,19 @@ const buildInitialValues = (definition: ScenarioDefinition): ScenarioInputValues
 export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastResult, onResult, fixturesReady }) => {
   const [inputValues, setInputValues] = useState<ScenarioInputValues>(() => buildInitialValues(definition));
   const [loadingMode, setLoadingMode] = useState<ScenarioRunMode | null>(null);
+  const [showVerification, setShowVerification] = useState(false);
+  const verificationButtonTestId = `testpage.scenarios.${definition.id.toLowerCase()}.vertify`;
+  const verificationResultTestId = `${verificationButtonTestId}.result`;
+  const supportsSignatureVerification = definition.requires.some((capability) =>
+    ['signTransaction', 'signMessage', 'typedDataSign', 'permissionedSigning'].includes(capability),
+  );
 
   const disableActions = definition.requiresConnection === false ? false : !context.wallet.connected;
+  const verificationEntries = useMemo(
+    () => toDisplayEntries(lastResult?.signatureVerification),
+    [lastResult?.signatureVerification],
+  );
+  const hasVerificationData = Boolean(lastResult?.signatureVerification) || verificationEntries.length > 0;
 
   const missingCapabilityReason = useMemo(() => {
     for (const capability of definition.requires) {
@@ -210,6 +290,7 @@ export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastR
           <Button
             data-testid={definition.signButtonTestId}
             onClick={() => {
+              setShowVerification(false);
               void run('signOnly');
             }}
             disabled={disableActions || loadingMode !== null}
@@ -222,12 +303,25 @@ export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastR
             <Button
               data-testid={definition.sendButtonTestId}
               onClick={() => {
+                setShowVerification(false);
                 void run('signAndSend');
               }}
               disabled={disableActions || loadingMode !== null}
               loading={loadingMode === 'signAndSend'}
             >
               Sign and Send
+            </Button>
+          ) : null}
+
+          {supportsSignatureVerification ? (
+            <Button
+              data-testid={verificationButtonTestId}
+              onClick={() => {
+                setShowVerification((value) => !value);
+              }}
+              disabled={!hasVerificationData || loadingMode !== null}
+            >
+              {showVerification ? 'Hide Vertify' : 'Vertify'}
             </Button>
           ) : null}
         </div>
@@ -257,6 +351,17 @@ export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastR
             <pre data-testid={definition.resultTestId} style={codeBlockStyle}>
               {JSON.stringify(lastResult, null, 2)}
             </pre>
+
+            {supportsSignatureVerification && showVerification ? (
+              <div style={{ marginTop: '0.75rem' }} data-testid={verificationResultTestId}>
+                <div style={{ fontWeight: 700, marginBottom: '0.5rem' }}>Vertify Address Recovery</div>
+                {verificationEntries.length === 0 ? (
+                  <p style={{ marginTop: 0, marginBottom: 0 }}>No signature verification data in current result.</p>
+                ) : (
+                  <pre style={codeBlockStyle}>{JSON.stringify(verificationEntries, null, 2)}</pre>
+                )}
+              </div>
+            ) : null}
 
             {lastResult.txid && definition.txHashTestId ? (
               <div style={{ marginTop: '0.75rem' }}>

@@ -28,6 +28,11 @@ import {
   toIntegerAmount,
   toSun,
 } from "./helpers";
+import {
+  verifyMessageSignature,
+  verifyTransactionSignature,
+  verifyTypedDataSignature,
+} from "./signature-verification";
 import type {
   CapabilityKey,
   ScenarioDefinition,
@@ -341,6 +346,23 @@ const extractTypedDataSignature = (response: unknown): string | null => {
   return null;
 };
 
+const withSignatureVerification = (
+  payload: unknown,
+  signatureVerification: unknown,
+) => {
+  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
+    return {
+      ...(payload as Record<string, unknown>),
+      signatureVerification,
+    };
+  }
+
+  return {
+    payload,
+    signatureVerification,
+  };
+};
+
 const runTransactionScenario = async ({
   scenarioId,
   mode,
@@ -396,6 +418,18 @@ const runTransactionScenario = async ({
     });
 
     result.signature = extractSignature(signedTx);
+
+    const signatureVerification = await runScenarioStep(
+      result,
+      "verifySignature",
+      async () => {
+        return verifyTransactionSignature({
+          tronWeb: context.tronWeb,
+          signedTx,
+          expectedAddress: context.walletAddress,
+        });
+      },
+    );
 
     let broadcastResult: unknown = null;
     let confirmedTx: unknown = null;
@@ -456,11 +490,15 @@ const runTransactionScenario = async ({
 
     markResultSuccess(result, {
       parsed,
-      rawResponse: {
-        signedTx,
-        broadcastResult,
-        confirmedTx,
-      },
+      signatureVerification,
+      rawResponse: withSignatureVerification(
+        {
+          signedTx,
+          broadcastResult,
+          confirmedTx,
+        },
+        signatureVerification,
+      ),
       txid,
     });
 
@@ -478,6 +516,7 @@ const runMessageScenario = async ({
   requestPayload,
   sign,
   parse,
+  verify,
 }: {
   scenarioId: ScenarioDefinition["id"];
   mode: ScenarioRunMode;
@@ -485,6 +524,7 @@ const runMessageScenario = async ({
   requestPayload: unknown;
   sign: () => Promise<string>;
   parse?: (signature: string) => unknown;
+  verify?: (signature: string) => Promise<unknown> | unknown;
 }): Promise<ScenarioResult> => {
   const unsupported = requireCapabilities(
     ["signMessage"],
@@ -509,6 +549,21 @@ const runMessageScenario = async ({
 
     const signature = await runScenarioStep(result, "sign", async () => sign());
 
+    let signatureVerification: unknown;
+    if (verify) {
+      signatureVerification = await runScenarioStep(
+        result,
+        "verifySignature",
+        async () => {
+          return verify(signature);
+        },
+      );
+    } else {
+      markStepSkipped(result, "verifySignature", {
+        reason: "No signature verification handler configured for this scenario.",
+      });
+    }
+
     markStepSkipped(result, "broadcast", {
       reason: "message signature scenario has no transaction broadcast",
     });
@@ -526,7 +581,8 @@ const runMessageScenario = async ({
     markResultSuccess(result, {
       signature,
       parsed,
-      rawResponse: { signature },
+      signatureVerification,
+      rawResponse: withSignatureVerification({ signature }, signatureVerification),
     });
 
     return result;
@@ -1153,6 +1209,14 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
         requestPayload: { message },
         sign: async () => {
           return context.wallet.signMessage(message);
+        },
+        verify: async (signature) => {
+          return verifyMessageSignature({
+            tronWeb: context.tronWeb,
+            message,
+            signature,
+            expectedAddress: context.walletAddress,
+          });
         },
         parse: (signature) => ({
           message,
@@ -2085,6 +2149,19 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           },
         );
 
+        const permissionUpdateSignatureVerification = await runScenarioStep(
+          result,
+          "verifyPermissionUpdateSignature",
+          async () => {
+            return verifyTransactionSignature({
+              tronWeb: context.tronWeb,
+              signedTx: signedPermissionUpdate,
+              expectedAddress: ownerAddress,
+              method: "transaction",
+            });
+          },
+        );
+
         const permissionedTransferTx = await runScenarioStep(
           result,
           "preparePermissionedTransfer",
@@ -2122,6 +2199,19 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           },
         );
 
+        const multisigSignatureVerification = await runScenarioStep(
+          result,
+          "verifyMultisigSignature",
+          async () => {
+            return verifyTransactionSignature({
+              tronWeb: context.tronWeb,
+              signedTx: signedPermissionedTransfer,
+              expectedAddress: ownerAddress,
+              method: "multiSign",
+            });
+          },
+        );
+
         markStepSkipped(result, "broadcast", {
           reason: "High-risk permission scenario is sign-only by default.",
         });
@@ -2136,6 +2226,10 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
             coSignerAddress,
             updateSignature: extractSignature(signedPermissionUpdate),
             multisigSignature: extractSignature(signedPermissionedTransfer),
+            signatureVerification: {
+              permissionUpdate: permissionUpdateSignatureVerification,
+              permissionedTransfer: multisigSignatureVerification,
+            },
           };
         });
 
@@ -2144,10 +2238,20 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           signature:
             extractSignature(signedPermissionedTransfer) ??
             extractSignature(signedPermissionUpdate),
-          rawResponse: {
-            signedPermissionUpdate,
-            signedPermissionedTransfer,
+          signatureVerification: {
+            permissionUpdate: permissionUpdateSignatureVerification,
+            permissionedTransfer: multisigSignatureVerification,
           },
+          rawResponse: withSignatureVerification(
+            {
+              signedPermissionUpdate,
+              signedPermissionedTransfer,
+            },
+            {
+              permissionUpdate: permissionUpdateSignatureVerification,
+              permissionedTransfer: multisigSignatureVerification,
+            },
+          ),
         });
 
         return result;
@@ -2358,6 +2462,21 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           );
         });
 
+        const signatureVerification = await runScenarioStep(
+          result,
+          "verifySignature",
+          async () => {
+            return verifyTypedDataSignature({
+              tronWeb: context.tronWeb,
+              domain,
+              types,
+              value,
+              signature: signOutput.signature,
+              expectedAddress: ownerAddress,
+            });
+          },
+        );
+
         markStepSkipped(result, "broadcast", {
           reason: "typed-data scenario has no transaction broadcast",
         });
@@ -2372,19 +2491,24 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
             nonce,
             message,
             providerAttemptCount: signOutput.providerAttempts.length,
+            signatureVerification,
           };
         });
 
         markResultSuccess(result, {
           signature: signOutput.signature,
           parsed,
-          rawResponse: {
-            signature: signOutput.signature,
-            signer: signOutput.signer,
-            providerAttempts: signOutput.providerAttempts,
-            rawSignatureResponse: signOutput.rawSignatureResponse,
-            rpcPayload,
-          },
+          signatureVerification,
+          rawResponse: withSignatureVerification(
+            {
+              signature: signOutput.signature,
+              signer: signOutput.signer,
+              providerAttempts: signOutput.providerAttempts,
+              rawSignatureResponse: signOutput.rawSignatureResponse,
+              rpcPayload,
+            },
+            signatureVerification,
+          ),
         });
 
         return result;
@@ -2581,9 +2705,23 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           },
         );
 
+        const deploySignatureVerification = await runScenarioStep(
+          result,
+          "verifyDeploySignature",
+          async () => {
+            return verifyTransactionSignature({
+              tronWeb: context.tronWeb,
+              signedTx: signedDeployTx,
+              expectedAddress: ownerAddress,
+              method: "transaction",
+            });
+          },
+        );
+
         let deployBroadcastResult: unknown = null;
         let deployConfirmedTx: unknown = null;
         let deployedContractAddress: string | undefined;
+        let initCallSignatureVerification: unknown = null;
 
         if (mode === "signAndSend") {
           deployBroadcastResult = await runScenarioStep(
@@ -2651,6 +2789,19 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
             },
           );
 
+          initCallSignatureVerification = await runScenarioStep(
+            result,
+            "verifyInitCallSignature",
+            async () => {
+              return verifyTransactionSignature({
+                tronWeb: context.tronWeb,
+                signedTx: signedInitTx,
+                expectedAddress: ownerAddress,
+                method: "transaction",
+              });
+            },
+          );
+
           const initBroadcastResult = await runScenarioStep(
             result,
             "broadcastInitCall",
@@ -2683,12 +2834,22 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           markResultSuccess(result, {
             signature: extractSignature(signedDeployTx),
             parsed,
-            rawResponse: {
-              signedDeployTx,
-              deployBroadcastResult,
-              deployConfirmedTx,
-              deployedContractAddress,
+            signatureVerification: {
+              deploy: deploySignatureVerification,
+              initCall: initCallSignatureVerification,
             },
+            rawResponse: withSignatureVerification(
+              {
+                signedDeployTx,
+                deployBroadcastResult,
+                deployConfirmedTx,
+                deployedContractAddress,
+              },
+              {
+                deploy: deploySignatureVerification,
+                initCall: initCallSignatureVerification,
+              },
+            ),
           });
 
           return result;
@@ -2702,6 +2863,9 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
           reason: "deploy not broadcast in sign-only mode",
         });
         markStepSkipped(result, "signInitCall", {
+          reason: "deploy not broadcast in sign-only mode",
+        });
+        markStepSkipped(result, "verifyInitCallSignature", {
           reason: "deploy not broadcast in sign-only mode",
         });
         markStepSkipped(result, "broadcastInitCall", {
@@ -2724,9 +2888,19 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
         markResultSuccess(result, {
           signature: extractSignature(signedDeployTx),
           parsed,
-          rawResponse: {
-            signedDeployTx,
+          signatureVerification: {
+            deploy: deploySignatureVerification,
+            initCall: null,
           },
+          rawResponse: withSignatureVerification(
+            {
+              signedDeployTx,
+            },
+            {
+              deploy: deploySignatureVerification,
+              initCall: null,
+            },
+          ),
         });
 
         return result;

@@ -76,6 +76,7 @@ export interface ScenarioResult {
   requestPayload?: unknown;
   rawResponse?: unknown;
   parsed?: unknown;
+  signatureVerification?: unknown;
   txid?: string;
   signature?: string;
   error?: ScenarioError;

@@ -29,7 +29,7 @@ const definition: ScenarioDefinition = {
   id: 'sendTRX',
   title: 'Mock Scenario',
   description: 'Mock description',
-  requires: [],
+  requires: ['signTransaction'],
   supportsBroadcast: true,
   cardTestId: 'mock.card',
   signButtonTestId: 'mock.sign',
@@ -58,6 +58,12 @@ const definition: ScenarioDefinition = {
       networkKey: 'nile',
       requestPayload: { amount: '1' },
       parsed: { ok: true },
+      signatureVerification: {
+        method: 'transaction',
+        expectedAddress: 'TMockAddress',
+        recoveredAddresses: ['TMockAddress'],
+        matched: true,
+      },
       steps: [],
     } satisfies ScenarioResult;
   },
@@ -93,6 +99,12 @@ describe('ScenarioCard', () => {
     await waitFor(() => {
       expect(onResult).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId('mock.result').textContent).toContain('"status": "success"');
+    });
+
+    fireEvent.click(screen.getByTestId('testpage.scenarios.sendtrx.vertify'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('testpage.scenarios.sendtrx.vertify.result').textContent).toContain('TMockAddress');
     });
   });
 });
