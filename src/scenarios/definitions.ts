@@ -21,7 +21,6 @@ import {
   getTypedDataSigner,
   type RequestProvider,
 } from "./capabilities";
-import { NILE_CHAIN_ID, NILE_NETWORK_KEY } from "./fixtures";
 import {
   getStringField,
   toHexChainIdNumber,
@@ -64,21 +63,6 @@ const requireCapabilities = (
           `Capability ${key} is not supported by the connected wallet.`,
       );
     }
-  }
-
-  if (
-    context.networkKey !== NILE_NETWORK_KEY ||
-    context.chainId.toLowerCase() !== NILE_CHAIN_ID
-  ) {
-    return createUnsupportedResult(
-      {
-        scenarioId,
-        mode,
-        context,
-        requestPayload,
-      },
-      "This compatibility matrix v1 runs on Nile only. Switch your wallet to Nile (chainId 0xcd8690dc).",
-    );
   }
 
   return null;
@@ -1499,12 +1483,12 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
         key: "chainId",
         label: "Target Chain ID (hex)",
         type: "text",
-        defaultValue: NILE_CHAIN_ID,
+        defaultValue: "",
         testId: testIds.testPage.scenarios.switchChainRequest.chainId,
       },
     ],
     run: async ({ context, input, mode }) => {
-      const chainId = getStringField(input.chainId, NILE_CHAIN_ID);
+      const chainId = getStringField(input.chainId, context.chainId);
       const params = [{ chainId }];
 
       return runProviderRequestScenario({

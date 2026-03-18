@@ -8,7 +8,7 @@ import { useNetwork } from '../contexts/NetworkContext';
 import { useTronWeb } from '../hooks/useTronWeb';
 import { detectCapabilities } from '../scenarios/capabilities';
 import { scenarioDefinitions } from '../scenarios/definitions';
-import { FALLBACK_NILE_FIXTURES, loadNileFixtures } from '../scenarios/fixtures';
+import { getFallbackFixtures, loadFixtures as loadFixturesByNetwork } from '../scenarios/fixtures';
 import type { ScenarioExecutionContext, ScenarioId, ScenarioResult } from '../scenarios/types';
 
 const warningStyle: CSSProperties = {
@@ -36,7 +36,7 @@ export const TestPage: FC = () => {
   const { selectedNetwork } = useNetwork();
   const tronWeb = useTronWeb();
 
-  const [fixtures, setFixtures] = useState(FALLBACK_NILE_FIXTURES);
+  const [fixtures, setFixtures] = useState(() => getFallbackFixtures(selectedNetwork));
   const [fixturesReady, setFixturesReady] = useState(false);
   const [fixtureWarnings, setFixtureWarnings] = useState<string[]>([]);
   const [fixtureErrors, setFixtureErrors] = useState<string[]>([]);
@@ -47,7 +47,7 @@ export const TestPage: FC = () => {
     let mounted = true;
 
     const loadFixtures = async () => {
-      const result = await loadNileFixtures();
+      const result = await loadFixturesByNetwork(selectedNetwork);
 
       if (!mounted) {
         return;
@@ -57,6 +57,7 @@ export const TestPage: FC = () => {
         setFixtures(result.fixtures);
         setFixturesReady(result.valid);
       } else {
+        setFixtures(getFallbackFixtures(selectedNetwork));
         setFixturesReady(false);
       }
 
@@ -69,7 +70,7 @@ export const TestPage: FC = () => {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [selectedNetwork]);
 
   const capabilities = useMemo(() => detectCapabilities(wallet), [wallet]);
 

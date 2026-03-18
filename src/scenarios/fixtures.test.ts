@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FALLBACK_NILE_FIXTURES, NILE_CHAIN_ID, validateNileFixtures } from './fixtures';
+import { FALLBACK_NILE_FIXTURES, NILE_CHAIN_ID, getFallbackFixtures, validateFixtures, validateNileFixtures } from './fixtures';
 
 describe('validateNileFixtures', () => {
   test('accepts fallback fixture shape', () => {
@@ -36,5 +36,14 @@ describe('validateNileFixtures', () => {
 
     expect(result.valid).toBe(false);
     expect(result.errors).toContain('tokens.trc10TokenId must be a numeric string.');
+  });
+
+  test('supports non-nile fixture validation by selected network', () => {
+    const shastaFixtures = getFallbackFixtures('shasta');
+    const result = validateFixtures(shastaFixtures, 'shasta');
+
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+    expect(result.warnings.length).toBeGreaterThan(0);
   });
 });
