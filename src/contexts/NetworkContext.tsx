@@ -1,12 +1,9 @@
 import { useWallet } from '@tronweb3/tronwallet-adapter-react-hooks';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { TRON_NETWORKS, getDefaultNetworkKey } from '../config';
-
-type NetworkKey = keyof typeof TRON_NETWORKS;
+import { type NetworkKey, TRON_NETWORKS, getDefaultNetworkKey } from '../config';
 
 interface NetworkContextType {
   selectedNetwork: NetworkKey;
-  // setSelectedNetwork: (network: NetworkKey) => void;
   switchChain: (network: NetworkKey) => Promise<void>;
 }
 
@@ -44,10 +41,13 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
 
   const switchChain = useCallback(
     async (network: NetworkKey) => {
+      // Always update local selection so users can preselect network before connecting wallet.
+      setSelectedNetwork(network);
+
       if (!wallet || !connected) {
-        console.warn('Wallet not connected, cannot switch chain');
         return;
       }
+
       try {
         await wallet.adapter.switchChain(TRON_NETWORKS[network].chainId);
       } catch (error) {
@@ -80,8 +80,11 @@ export const NetworkProvider: React.FC<NetworkProviderProps> = ({ children }) =>
 
     const handleChainChanged = (chainData: unknown) => {
       console.log('Chain changed detected in NetworkProvider:', chainData);
-      // chainData is an object like {chainId: '0x2b6653dc'}
-      const chainId = (chainData as { chainId: string }).chainId;
+      const chainId = typeof chainData === 'string' ? chainData : (chainData as { chainId?: string } | null)?.chainId;
+      if (!chainId) {
+        return;
+      }
+
       const networkKey = Object.keys(TRON_NETWORKS).find(
         (key) => TRON_NETWORKS[key as NetworkKey].chainId === chainId,
       ) as NetworkKey | undefined;

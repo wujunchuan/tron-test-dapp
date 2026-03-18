@@ -38,6 +38,9 @@ export const dataTestIds = pathifyObject({
       disconnect: true,
       account: true,
       connectionStatus: true,
+      balance: true,
+      energy: true,
+      bandwidth: true,
     },
     signMessage: {
       id: true,

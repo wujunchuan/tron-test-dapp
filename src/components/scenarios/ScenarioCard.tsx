@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties, FC } from 'react';
-import { Button } from '../Button';
-import { TransactionHash } from '../TransactionHash';
+import { type NetworkKey, TRON_NETWORKS } from '../../config';
 import type {
   ScenarioDefinition,
   ScenarioExecutionContext,
@@ -9,6 +8,8 @@ import type {
   ScenarioResult,
   ScenarioRunMode,
 } from '../../scenarios/types';
+import { Button } from '../Button';
+import { TransactionHash } from '../TransactionHash';
 
 interface ScenarioCardProps {
   definition: ScenarioDefinition;
@@ -114,9 +115,7 @@ const toDisplayEntries = (value: unknown, labelPrefix = 'signatureVerification')
         label: labelPrefix,
         method: typeof value.method === 'string' ? value.method : 'unknown',
         expectedAddress:
-          typeof value.expectedAddress === 'string' && value.expectedAddress.length > 0
-            ? value.expectedAddress
-            : '-',
+          typeof value.expectedAddress === 'string' && value.expectedAddress.length > 0 ? value.expectedAddress : '-',
         recoveredAddresses,
         matched: typeof value.matched === 'boolean' ? value.matched : null,
         errorMessage: value.error?.message,
@@ -154,6 +153,8 @@ export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastR
   const supportsSignatureVerification = definition.requires.some((capability) =>
     ['signTransaction', 'signMessage', 'typedDataSign', 'permissionedSigning'].includes(capability),
   );
+  const resolvedNetworkKey: NetworkKey =
+    context.networkKey in TRON_NETWORKS ? (context.networkKey as NetworkKey) : 'nile';
 
   const disableActions = definition.requiresConnection === false ? false : !context.wallet.connected;
   const verificationEntries = useMemo(
@@ -365,7 +366,7 @@ export const ScenarioCard: FC<ScenarioCardProps> = ({ definition, context, lastR
 
             {lastResult.txid && definition.txHashTestId ? (
               <div style={{ marginTop: '0.75rem' }}>
-                <TransactionHash testId={definition.txHashTestId} hash={lastResult.txid} />
+                <TransactionHash testId={definition.txHashTestId} hash={lastResult.txid} network={resolvedNetworkKey} />
               </div>
             ) : null}
           </div>

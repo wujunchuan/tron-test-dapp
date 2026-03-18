@@ -14,6 +14,7 @@ export const SendUSDT: FC = () => {
   const { address, signTransaction } = useWallet();
   const { selectedNetwork } = useNetwork();
   const tronWeb = useTronWeb();
+  const usdtContractAddress = getContractAddress('USDT', selectedNetwork);
   const [signedTransaction, setSignedTransaction] = useState<any | undefined>();
   const [transactionHash, setTransactionHash] = useState<string | undefined>();
   const [toAddress, setToAddress] = useState<string>(DEFAULT_RECIPIENT);
@@ -41,11 +42,14 @@ export const SendUSDT: FC = () => {
     if (!address) {
       throw new Error('Wallet address not available');
     }
+    if (!usdtContractAddress) {
+      throw new Error(`USDT contract is not configured for ${TRON_NETWORKS[selectedNetwork].name}.`);
+    }
 
     // TRC-20 USDT transfer
     const amountInSun = Math.floor(Number.parseFloat(amount) * 1_000_000); // USDT has 6 decimals
     const transaction = await tronWeb.transactionBuilder.triggerSmartContract(
-      getContractAddress('USDT', selectedNetwork),
+      usdtContractAddress,
       'transfer(address,uint256)',
       {
         feeLimit: 100_000_000,
@@ -63,7 +67,7 @@ export const SendUSDT: FC = () => {
     }
 
     return transaction.transaction;
-  }, [address, toAddress, amount, selectedNetwork, tronWeb]);
+  }, [address, toAddress, amount, selectedNetwork, tronWeb, usdtContractAddress]);
 
   /**
    * Sign the transaction using wallet adapter.
@@ -151,7 +155,7 @@ export const SendUSDT: FC = () => {
         <br />
         <strong>Network:</strong> {TRON_NETWORKS[selectedNetwork].name}
         <br />
-        <strong>Contract:</strong> {getContractAddress('USDT', selectedNetwork)}
+        <strong>Contract:</strong> {usdtContractAddress || 'N/A (configure VITE_SHASTA_USDT_ADDRESS)'}
         <br />
         <strong>Amount Unit:</strong> USDT
       </div>
@@ -160,7 +164,7 @@ export const SendUSDT: FC = () => {
         <Button
           data-testid={dataTestIds.testPage.sendUSDT.signTransaction}
           onClick={signOnly}
-          disabled={!address}
+          disabled={!address || !usdtContractAddress}
           loading={loading}
         >
           Sign Transaction
@@ -168,7 +172,7 @@ export const SendUSDT: FC = () => {
         <Button
           data-testid={dataTestIds.testPage.sendUSDT.sendTransaction}
           onClick={signAndSend}
-          disabled={!address}
+          disabled={!address || !usdtContractAddress}
           loading={loading}
         >
           Sign and Send Transaction
@@ -187,7 +191,11 @@ export const SendUSDT: FC = () => {
       {transactionHash && (
         <>
           <h3>Transaction</h3>
-          <TransactionHash testId={dataTestIds.testPage.sendUSDT.transactionHash} hash={transactionHash} />
+          <TransactionHash
+            testId={dataTestIds.testPage.sendUSDT.transactionHash}
+            hash={transactionHash}
+            network={selectedNetwork}
+          />
         </>
       )}
     </div>

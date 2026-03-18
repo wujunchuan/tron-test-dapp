@@ -165,7 +165,11 @@ export const SendTRX: FC = () => {
       {transactionHash && (
         <>
           <h3>Transaction</h3>
-          <TransactionHash testId={dataTestIds.testPage.sendTRX.transactionHash} hash={transactionHash} />
+          <TransactionHash
+            testId={dataTestIds.testPage.sendTRX.transactionHash}
+            hash={transactionHash}
+            network={selectedNetwork}
+          />
         </>
       )}
     </div>
